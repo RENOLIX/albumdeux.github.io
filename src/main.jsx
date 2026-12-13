@@ -5,15 +5,18 @@ import '@fontsource-variable/archivo/wdth.css'
 import './styles.css'
 import App from './App.jsx'
 import { CartProvider } from './store/cart.jsx'
+import { CatalogProvider } from './store/catalog.jsx'
 
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <HashRouter>
-      <CartProvider>
-        <App />
-      </CartProvider>
+      <CatalogProvider>
+        <CartProvider>
+          <App />
+        </CartProvider>
+      </CatalogProvider>
     </HashRouter>
   </StrictMode>,
 )

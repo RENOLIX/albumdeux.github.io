@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ALBUMS, formatPrice, getAlbum } from '../data/albums.js'
+import { formatPrice } from '../data/albums.js'
+import { useCatalog } from '../store/catalog.jsx'
+import AlbumImage from '../components/AlbumImage.jsx'
 import { useCart } from '../store/cart.jsx'
 import { Check, Minus, Plus } from '../components/Icons.jsx'
 
@@ -18,13 +20,15 @@ function NotFound() {
 
 export default function AlbumPage() {
   const { id } = useParams()
+  const { getAlbum } = useCatalog()
   const album = getAlbum(id)
-  if (!album) return <NotFound />
+  if (!album || !album.visible) return <NotFound />
   return <Product key={album.id} album={album} />
 }
 
 function Product({ album }) {
   const { add, setOpen } = useCart()
+  const { albums } = useCatalog()
   const [qty, setQty] = useState(1)
   const [added, setAdded] = useState(0)
 
@@ -46,7 +50,7 @@ function Product({ album }) {
     setAdded((n) => n + 1)
   }
 
-  const others = useMemo(() => ALBUMS.filter((a) => a.id !== album.id), [album])
+  const others = useMemo(() => albums.filter((a) => a.id !== album.id), [albums, album])
 
   return (
     <main id="contenu" className="page album-page">
@@ -56,14 +60,7 @@ function Product({ album }) {
            Tous les albums
           </Link>
           <div className="stage-plinth">
-            <img
-              className="stage-album"
-              src={album.image.src}
-              width={album.image.w}
-              height={album.image.h}
-              alt={album.name}
-              draggable="false"
-            />
+            <AlbumImage album={album} large className="stage-album" alt={album.name} />
           </div>
         </div>
 
@@ -100,8 +97,10 @@ function Product({ album }) {
                   <Plus width={16} height={16} />
                 </button>
               </div>
-              <button className={`btn btn-primary btn-buy${added ? ' is-added' : ''}`} onClick={onAdd}>
-                {added ? (
+              <button className={`btn btn-primary btn-buy${added ? ' is-added' : ''}`} onClick={onAdd} disabled={album.soldOut}>
+                {album.soldOut ? (
+                  'Épuisé pour le moment'
+                ) : added ? (
                   <>
                     <Check /> Ajouté au panier
                   </>
@@ -132,7 +131,7 @@ function Product({ album }) {
           {others.map((a) => (
             <li key={a.id}>
               <Link to={`/album/${a.id}`} className="other">
-                <img src={a.image.srcSm} alt="" loading="lazy" draggable="false" />
+                <AlbumImage album={a} loading="lazy" />
                 <span className="other-name">{a.name}</span>
                 <span className="other-price">{formatPrice(a.price)}</span>
               </Link>

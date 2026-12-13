@@ -2930,3 +2930,14 @@ p {
 .footer-cta {
   text-decoration: none;
 }
+
+/* Photo d'album pas encore chargée (photo téléversée depuis l'admin) */
+.img-wait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 6;
+  background: #f1efeb;
+}
+.form-send-error {
+  margin: 0 0 0.9rem;
+}

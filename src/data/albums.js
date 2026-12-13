@@ -7,6 +7,8 @@ import IMAGES from './albums-images.json'
 const base = import.meta.env.BASE_URL
 const img = (n) => ({
   ...IMAGES[n],
+  path: IMAGES[n].src, // chemin relatif, enregistré tel quel dans la base
+  pathSm: IMAGES[n].srcSm,
   src: base + IMAGES[n].src, // pleine taille (fiche produit)
   srcSm: base + IMAGES[n].srcSm, // 640 px (couloir 3D, catalogue, vignettes)
 })
@@ -155,6 +157,9 @@ export const ALBUMS = [
 ]
 
 // Catégorie affichée en petites capitales sur les fiches de l'accueil.
+export const CATEGORY_LIST = ['Enfants', 'Naissance', 'Mariage', 'Classique', 'Papier photo']
+// Le rayon « Enfants & naissance » prend ces catégories ; « Mariage & classiques » prend les autres.
+export const KIDS_CATEGORIES = ['Enfants', 'Naissance']
 const CATEGORIES = {
   'super-heros': 'Enfants',
   princesse: 'Enfants',
@@ -171,9 +176,65 @@ const CATEGORIES = {
   'photos-mosaique': 'Classique',
   'papier-photo': 'Papier photo',
 }
-for (const a of ALBUMS) a.category = CATEGORIES[a.id] ?? 'Album'
+// Rayon « Les tendances », dans cet ordre.
+const TRENDS = ['classique-dore', 'carrousel', 'super-heros', 'fenetre-ivoire', 'ourson', 'arabesque', 'croco-rose', 'princesse', 'premier-garcon', 'mariee-tresse']
+const rank = (id) => (TRENDS.includes(id) ? TRENDS.indexOf(id) : TRENDS.length + ALBUMS.findIndex((a) => a.id === id))
+for (const a of ALBUMS) {
+  a.category = CATEGORIES[a.id] ?? 'Album'
+  a.trend = TRENDS.includes(a.id)
+  a.order = rank(a.id)
+  a.visible = true
+  a.soldOut = false
+}
 
 export const getAlbum = (id) => ALBUMS.find((a) => a.id === id)
+
+// ---------- Base de données (Firestore, collection « products ») ----------
+// Une photo est soit un chemin du site (« albums/album-2.webp »), soit « m:<id> » (photo téléversée).
+const resolve = (p) => (!p ? '' : p.startsWith('m:') || /^(https?:|data:)/.test(p) ? p : base + p)
+
+/** Album de la base → album affiché par la boutique. */
+export function fromDoc(id, d) {
+  return {
+    id,
+    name: d.name || 'Album',
+    tagline: d.tagline || '',
+    description: d.description || '',
+    specs: Array.isArray(d.specs) ? d.specs.filter(Boolean) : [],
+    price: Math.max(0, Number(d.price) || 0),
+    category: d.category || 'Album',
+    trend: Boolean(d.trend),
+    order: Number.isFinite(d.order) ? d.order : 999,
+    visible: d.visible !== false,
+    soldOut: Boolean(d.soldOut),
+    image: {
+      path: d.image || '',
+      pathSm: d.imageSm || d.image || '',
+      src: resolve(d.image),
+      srcSm: resolve(d.imageSm || d.image),
+      w: d.w || 1000,
+      h: d.h || 1200,
+    },
+  }
+}
+
+/** Album intégré au site → document de la base (premier remplissage depuis l'admin). */
+export const toDoc = (a) => ({
+  name: a.name,
+  tagline: a.tagline,
+  description: a.description,
+  specs: a.specs,
+  price: a.price,
+  category: a.category,
+  trend: a.trend,
+  order: a.order,
+  visible: true,
+  soldOut: false,
+  image: a.image.path,
+  imageSm: a.image.pathSm,
+  w: a.image.w,
+  h: a.image.h,
+})
 
 // Les 6 albums accrochés dans le couloir 3D (le mur du fond garde l'album de mariage).
 export const GALLERY = ['super-heros', 'classique-dore', 'carrousel', 'fenetre-ivoire', 'ourson', 'croco-rouge']

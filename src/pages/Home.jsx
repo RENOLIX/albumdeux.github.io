@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import Hero from '../hero/Hero.jsx'
-import { getAlbum } from '../data/albums.js'
+import { getAlbum, KIDS_CATEGORIES } from '../data/albums.js'
+import { useCatalog } from '../store/catalog.jsx'
 import ProductRail from '../components/ProductRail.jsx'
 import { scrollToSection } from '../lib/scroll.js'
 
@@ -11,13 +12,13 @@ const OCCASIONS = [
   { title: 'Pour le mariage', text: 'Fenêtre photo, ivoire et dorures pour le plus beau jour.', album: getAlbum('fenetre-ivoire'), tone: '#f3ecdf', target: 'mariage' },
 ]
 
-const byId = (ids) => ids.map(getAlbum).filter(Boolean)
-const TRENDS = byId(['classique-dore', 'carrousel', 'super-heros', 'fenetre-ivoire', 'ourson', 'arabesque', 'croco-rose', 'princesse', 'premier-garcon', 'mariee-tresse'])
-const KIDS = byId(['super-heros', 'princesse', 'carrousel', 'ourson', 'premier-garcon', 'photos-mosaique'])
-const WEDDING = byId(['mariee-tresse', 'fenetre-ivoire', 'classique-dore', 'arabesque', 'croco-blanc', 'croco-rose', 'croco-rouge', 'papier-photo'])
 
 export default function Home() {
   const { state } = useLocation()
+  const { albums } = useCatalog()
+  const trends = albums.filter((a) => a.trend)
+  const kids = albums.filter((a) => KIDS_CATEGORIES.includes(a.category))
+  const others = albums.filter((a) => !KIDS_CATEGORIES.includes(a.category))
 
   useEffect(() => {
     if (state?.scrollTo) {
@@ -31,9 +32,9 @@ export default function Home() {
       <Hero />
 
       <main id="contenu">
-        <ProductRail id="albums" title="Les tendances" albums={TRENDS} />
-        <ProductRail id="enfants" title="Enfants & naissance" albums={KIDS} />
-        <ProductRail id="mariage" title="Mariage & classiques" albums={WEDDING} />
+        <ProductRail id="albums" title="Les tendances" albums={trends} />
+        <ProductRail id="enfants" title="Enfants & naissance" albums={kids} />
+        <ProductRail id="mariage" title="Mariage & classiques" albums={others} />
 
         <section id="etapes" className="section steps" aria-labelledby="etapes-title">
           <h2 id="etapes-title" className="display">Comment ça marche</h2>

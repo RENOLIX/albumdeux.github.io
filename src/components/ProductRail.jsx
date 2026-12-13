@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatPrice } from '../data/albums.js'
 import { useCart } from '../store/cart.jsx'
+import AlbumImage from './AlbumImage.jsx'
 
 /* Favoris : gardés sur l'appareil (localStorage). */
 const FAV_KEY = 'sublimax.favoris.v1'
@@ -56,7 +57,7 @@ function ProductCard({ album }) {
   return (
     <article className="product">
       <Link to={href} className="product-img" tabIndex={-1} aria-hidden="true">
-        <img src={album.image.srcSm} width={album.image.w} height={album.image.h} alt="" loading="lazy" decoding="async" draggable="false" />
+        <AlbumImage album={album} loading="lazy" decoding="async" />
       </Link>
       <div className="product-price-row">
         <strong>{formatPrice(album.price)}</strong>
@@ -77,18 +78,24 @@ function ProductCard({ album }) {
       <button
         type="button"
         className="product-buy"
+        disabled={album.soldOut}
         onClick={() => {
           add({ albumId: album.id, qty: 1 })
           setOpen(true)
         }}
       >
-        Ajouter au panier
+        {album.soldOut ? 'Épuisé' : 'Ajouter au panier'}
       </button>
     </article>
   )
 }
 
 export default function ProductRail({ id, title, albums }) {
+  if (!albums.length) return null
+  return <Rail id={id} title={title} albums={albums} />
+}
+
+function Rail({ id, title, albums }) {
   const rail = useRef(null)
   const [edges, setEdges] = useState({ start: true, end: false })
 

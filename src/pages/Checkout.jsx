@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCart } from '../store/cart.jsx'
-import { formatPrice, getAlbum } from '../data/albums.js'
-import { DELIVERY, WILAYAS, formatPhone, getDelivery, normalizePhone } from '../data/shop.js'
+import { formatPrice } from '../data/albums.js'
+import { useCatalog } from '../store/catalog.jsx'
+import AlbumImage from '../components/AlbumImage.jsx'
+import { DELIVERY, WILAYAS, formatPhone, normalizePhone } from '../data/shop.js'
 import { saveOrder } from '../store/records.js'
 import { Check, Minus, Plus } from '../components/Icons.jsx'
 
@@ -36,6 +38,8 @@ function Field({ id, label, error, optional, children }) {
 
 export default function Checkout() {
   const { lines, total, setQty, remove, clear } = useCart()
+  const { getAlbum, fee } = useCatalog()
+  const [sendError, setSendError] = useState('')
   const [form, setForm] = useState(EMPTY)
   const [errors, setErrors] = useState({})
   const [sending, setSending] = useState(false)
@@ -46,14 +50,21 @@ export default function Checkout() {
     document.title = order ? 'Commande confirmée — Sublimax' : 'Commande — Sublimax'
   }, [order])
 
-  const delivery = getDelivery(form.delivery)
+  const wilayaCode = WILAYAS.find((w) => w.name === form.wilaya)?.code ?? ''
+  // Frais selon la wilaya choisie (tarifs réglés dans l'admin) ; avant le choix, le tarif de base.
+  const options = DELIVERY.map((d) => ({ ...d, fee: wilayaCode ? fee(d.id, wilayaCode) : fee(d.id, '') }))
+  const available = options.filter((d) => d.fee !== null)
+  const delivery = available.find((d) => d.id === form.delivery) ?? available[0] ?? { ...DELIVERY[0], fee: 0 }
+  useEffect(() => {
+    if (delivery.id !== form.delivery) setForm((f) => ({ ...f, delivery: delivery.id }))
+  }, [delivery.id, form.delivery])
   const items = useMemo(
     () =>
       lines.map((l) => {
         const a = getAlbum(l.albumId)
         return { line: l, album: a, total: a.price * l.qty }
       }),
-    [lines],
+    [lines, getAlbum],
   )
   const grand = total + (items.length ? delivery.fee : 0)
 
@@ -72,22 +83,36 @@ export default function Checkout() {
       formRef.current?.querySelector(`#co-${first}`)?.focus()
       return
     }
+    const out = items.find(({ album }) => album.soldOut)
+    if (out) {
+      setSendError(`${out.album.name} est épuisé pour le moment : retirez-le du panier pour continuer.`)
+      return
+    }
     setSending(true)
-    const saved = await saveOrder({
+    setSendError('')
+    let saved
+    try {
+      saved = await saveOrder({
       customer: {
         name: form.name.trim(),
         phone: normalizePhone(form.phone),
         wilaya: form.wilaya,
+        wilayaCode,
         commune: form.commune.trim(),
         address: form.delivery === 'domicile' ? form.address.trim() : '',
         note: form.note.trim(),
       },
       delivery: { id: delivery.id, label: delivery.label, fee: delivery.fee },
-      items: items.map(({ album, line }) => ({ id: album.id, name: album.name, price: album.price, qty: line.qty })),
+      items: items.map(({ album, line }) => ({ id: album.id, name: album.name, price: album.price, qty: line.qty, image: album.image.pathSm })),
       subtotal: total,
       shipping: delivery.fee,
       total: grand,
-    })
+      })
+    } catch {
+      setSending(false)
+      setSendError("La commande n'est pas partie : vérifiez votre connexion internet, puis réessayez.")
+      return
+    }
     clear()
     setOrder(saved)
     setSending(false)
@@ -185,7 +210,7 @@ export default function Checkout() {
           <fieldset className="form-block">
             <legend>Livraison</legend>
             <div className="delivery-options" role="radiogroup" aria-label="Mode de livraison">
-              {DELIVERY.map((d) => (
+              {available.map((d) => (
                 <label key={d.id} className={`delivery-option${form.delivery === d.id ? ' is-checked' : ''}`}>
                   <input
                     type="radio"
@@ -198,7 +223,7 @@ export default function Checkout() {
                     <span className="delivery-label">{d.label}</span>
                     <span className="delivery-hint">{d.hint}</span>
                   </span>
-                  <span className="delivery-fee">{formatPrice(d.fee)}</span>
+                  <span className="delivery-fee">{d.fee ? formatPrice(d.fee) : 'Offerte'}</span>
                 </label>
               ))}
             </div>
@@ -254,6 +279,11 @@ export default function Checkout() {
             </Field>
           </fieldset>
 
+          {sendError && (
+            <p className="form-error form-send-error" role="alert">
+              {sendError}
+            </p>
+          )}
           <button className="btn btn-primary btn-block btn-tall" type="submit" disabled={sending}>
             {sending ? 'Envoi…' : `Confirmer la commande · ${formatPrice(grand)}`}
           </button>
@@ -267,7 +297,7 @@ export default function Checkout() {
           <ul className="summary-lines">
             {items.map(({ line, album, total: t }) => (
               <li key={line.id} className="summary-line">
-                <img src={album.image.srcSm} alt="" />
+                <AlbumImage album={album} />
                 <div className="summary-body">
                   <p className="summary-name">{album.name}</p>
                   <div className="summary-actions">
@@ -306,7 +336,7 @@ export default function Checkout() {
             </div>
             <div>
               <dt>Livraison</dt>
-              <dd>{formatPrice(delivery.fee)}</dd>
+              <dd>{delivery.fee ? formatPrice(delivery.fee) : 'Offerte'}</dd>
             </div>
             <div className="summary-grand">
               <dt>Total</dt>

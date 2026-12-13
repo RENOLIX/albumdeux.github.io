@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../store/cart.jsx'
-import { formatPrice, getAlbum } from '../data/albums.js'
+import { formatPrice } from '../data/albums.js'
+import { useCatalog } from '../store/catalog.jsx'
+import AlbumImage from './AlbumImage.jsx'
 import { useGoToSection } from './Nav.jsx'
 import { Close, Minus, Plus } from './Icons.jsx'
 
 export default function CartDrawer() {
   const { lines, total, open, setOpen, setQty, remove } = useCart()
+  const { getAlbum } = useCatalog()
   const navigate = useNavigate()
   const panelRef = useRef(null)
   const closeRef = useRef(null)
@@ -86,7 +89,7 @@ export default function CartDrawer() {
                 return (
                   <li key={line.id} className="line">
                     <Link to={`/album/${album.id}`} className="line-thumb" onClick={() => setOpen(false)}>
-                      <img src={album.image.srcSm} alt="" />
+                      <AlbumImage album={album} />
                     </Link>
                     <div className="line-body">
                       <div className="line-top">
