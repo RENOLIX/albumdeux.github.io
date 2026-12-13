@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCart } from '../store/cart.jsx'
-import { formatPrice } from '../data/albums.js'
+import { cartonInfo, cartons, MAX_CARTONS } from '../data/albums.js'
 import { useCatalog } from '../store/catalog.jsx'
 import AlbumImage from '../components/AlbumImage.jsx'
 import { DELIVERY, WILAYAS, formatPhone, normalizePhone } from '../data/shop.js'
@@ -37,7 +37,7 @@ function Field({ id, label, error, optional, children }) {
 }
 
 export default function Checkout() {
-  const { lines, total, setQty, remove, clear } = useCart()
+  const { lines, count, setQty, remove, clear } = useCart()
   const { getAlbum, fee } = useCatalog()
   const [sendError, setSendError] = useState('')
   const [form, setForm] = useState(EMPTY)
@@ -51,7 +51,7 @@ export default function Checkout() {
   }, [order])
 
   const wilayaCode = WILAYAS.find((w) => w.name === form.wilaya)?.code ?? ''
-  // Frais selon la wilaya choisie (tarifs réglés dans l'admin) ; avant le choix, le tarif de base.
+  // Modes proposés selon la wilaya (réglés dans l'admin). Aucun montant n'est affiché : le prix est donné par téléphone.
   const options = DELIVERY.map((d) => ({ ...d, fee: wilayaCode ? fee(d.id, wilayaCode) : fee(d.id, '') }))
   const available = options.filter((d) => d.fee !== null)
   const delivery = available.find((d) => d.id === form.delivery) ?? available[0] ?? { ...DELIVERY[0], fee: 0 }
@@ -62,11 +62,10 @@ export default function Checkout() {
     () =>
       lines.map((l) => {
         const a = getAlbum(l.albumId)
-        return { line: l, album: a, total: a.price * l.qty }
+        return { line: l, album: a }
       }),
     [lines, getAlbum],
   )
-  const grand = total + (items.length ? delivery.fee : 0)
 
   const set = (k) => (e) => {
     const v = e.target.value
@@ -102,11 +101,12 @@ export default function Checkout() {
         address: form.delivery === 'domicile' ? form.address.trim() : '',
         note: form.note.trim(),
       },
-      delivery: { id: delivery.id, label: delivery.label, fee: delivery.fee },
-      items: items.map(({ album, line }) => ({ id: album.id, name: album.name, price: album.price, qty: line.qty, image: album.image.pathSm })),
-      subtotal: total,
-      shipping: delivery.fee,
-      total: grand,
+      delivery: { id: delivery.id, label: delivery.label },
+      items: items.map(({ album, line }) => ({ id: album.id, name: album.name, qty: line.qty, perCarton: album.perCarton ?? null, image: album.image.pathSm })),
+      // Le prix est fixé au téléphone : la commande part sans montant.
+      subtotal: 0,
+      shipping: 0,
+      total: 0,
       })
     } catch {
       setSending(false)
@@ -128,8 +128,8 @@ export default function Checkout() {
           </span>
           <h1 className="display display--sm">Merci, votre commande est enregistrée.</h1>
           <p className="section-lede">
-            Nous vous appelons au <strong>{formatPhone(order.customer.phone)}</strong> pour confirmer avant
-            l'envoi. Vous payez à la réception.
+            Nous vous appelons au <strong>{formatPhone(order.customer.phone)}</strong> pour vous donner le prix
+            et confirmer avant l'envoi. Vous payez à la réception.
           </p>
           <dl className="done-facts">
             <div>
@@ -143,8 +143,8 @@ export default function Checkout() {
               </dd>
             </div>
             <div>
-              <dt>Total à payer</dt>
-              <dd>{formatPrice(order.total)}</dd>
+              <dt>Commande</dt>
+              <dd>{cartons(order.items.reduce((n, it) => n + it.qty, 0))}</dd>
             </div>
           </dl>
           <Link className="btn btn-primary" to="/" state={{ scrollTo: 'albums' }}>
@@ -223,7 +223,6 @@ export default function Checkout() {
                     <span className="delivery-label">{d.label}</span>
                     <span className="delivery-hint">{d.hint}</span>
                   </span>
-                  <span className="delivery-fee">{d.fee ? formatPrice(d.fee) : 'Offerte'}</span>
                 </label>
               ))}
             </div>
@@ -285,9 +284,9 @@ export default function Checkout() {
             </p>
           )}
           <button className="btn btn-primary btn-block btn-tall" type="submit" disabled={sending}>
-            {sending ? 'Envoi…' : `Confirmer la commande · ${formatPrice(grand)}`}
+            {sending ? 'Envoi…' : `Confirmer la commande · ${cartons(count)}`}
           </button>
-          <p className="muted small form-foot">Vous ne payez rien maintenant : le paiement se fait à la réception du colis.</p>
+          <p className="muted small form-foot">Vous ne payez rien maintenant : nous vous appelons pour le prix, puis vous payez à la réception.</p>
         </form>
 
         <aside className="checkout-summary glass" aria-labelledby="sum-title">
@@ -295,18 +294,19 @@ export default function Checkout() {
             Votre panier
           </h2>
           <ul className="summary-lines">
-            {items.map(({ line, album, total: t }) => (
+            {items.map(({ line, album }) => (
               <li key={line.id} className="summary-line">
                 <AlbumImage album={album} />
                 <div className="summary-body">
                   <p className="summary-name">{album.name}</p>
+                  <p className="summary-meta">{album.perCarton ? `${cartonInfo(album)} · ${line.qty * album.perCarton} albums` : cartonInfo(album)}</p>
                   <div className="summary-actions">
-                    <div className="stepper" role="group" aria-label={`Quantité, ${album.name}`}>
+                    <div className="stepper" role="group" aria-label={`Nombre de cartons, ${album.name}`}>
                       <button
                         type="button"
                         onClick={() => setQty(line.id, line.qty - 1)}
                         disabled={line.qty <= 1}
-                        aria-label="Retirer un exemplaire"
+                        aria-label="Retirer un carton"
                       >
                         <Minus width={14} height={14} />
                       </button>
@@ -314,8 +314,8 @@ export default function Checkout() {
                       <button
                         type="button"
                         onClick={() => setQty(line.id, line.qty + 1)}
-                        disabled={line.qty >= 20}
-                        aria-label="Ajouter un exemplaire"
+                        disabled={line.qty >= MAX_CARTONS}
+                        aria-label="Ajouter un carton"
                       >
                         <Plus width={14} height={14} />
                       </button>
@@ -325,24 +325,21 @@ export default function Checkout() {
                     </button>
                   </div>
                 </div>
-                <p className="summary-price">{formatPrice(t)}</p>
+                <p className="summary-price">{cartons(line.qty)}</p>
               </li>
             ))}
           </ul>
           <dl className="summary-totals">
             <div>
-              <dt>Sous-total</dt>
-              <dd>{formatPrice(total)}</dd>
-            </div>
-            <div>
               <dt>Livraison</dt>
-              <dd>{delivery.fee ? formatPrice(delivery.fee) : 'Offerte'}</dd>
+              <dd>{delivery.label}</dd>
             </div>
             <div className="summary-grand">
               <dt>Total</dt>
-              <dd>{formatPrice(grand)}</dd>
+              <dd>{cartons(count)}</dd>
             </div>
           </dl>
+          <p className="summary-note">Prix communiqué par téléphone après la commande.</p>
         </aside>
       </div>
     </main>

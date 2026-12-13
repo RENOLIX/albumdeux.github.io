@@ -7,6 +7,7 @@ import Home from './pages/Home.jsx'
 import AlbumPage from './pages/AlbumPage.jsx'
 import Checkout from './pages/Checkout.jsx'
 import Contact from './pages/Contact.jsx'
+import Terms from './pages/Terms.jsx'
 
 // Panel admin : chargé à part, seulement quand on ouvre #/admin.
 const AdminApp = lazy(() => import('./admin/AdminApp.jsx'))
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="/album/:id" element={<AlbumPage />} />
         <Route path="/commande" element={<Checkout />} />
         <Route path="/contact" element={<Contact />} />
+        <Route path="/conditions-generales" element={<Terms />} />
         <Route path="*" element={<AlbumPage />} />
       </Routes>
       <Footer />

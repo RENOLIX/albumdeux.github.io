@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useCatalog } from './catalog.jsx'
+import { MAX_CARTONS } from '../data/albums.js'
 
 const KEY = 'sublimax.cart.v2'
 const CartContext = createContext(null)
@@ -43,7 +44,7 @@ export function CartProvider({ children }) {
   }, [])
 
   const setQty = useCallback((id, qty) => {
-    setLines((prev) => prev.map((l) => (l.id === id ? { ...l, qty: Math.max(1, Math.min(20, qty)) } : l)))
+    setLines((prev) => prev.map((l) => (l.id === id ? { ...l, qty: Math.max(1, Math.min(MAX_CARTONS, qty)) } : l)))
   }, [])
 
   const remove = useCallback((id) => setLines((prev) => prev.filter((l) => l.id !== id)), [])
@@ -51,10 +52,9 @@ export function CartProvider({ children }) {
 
   const value = useMemo(() => {
     const count = lines.reduce((n, l) => n + l.qty, 0)
-    const total = lines.reduce((n, l) => n + getAlbum(l.albumId).price * l.qty, 0)
     const inCart = new Set(lines.map((l) => l.albumId))
-    return { lines, count, total, inCart, add, setQty, remove, clear, open, setOpen, lastAdded }
-  }, [lines, getAlbum, add, setQty, remove, clear, open, lastAdded])
+    return { lines, count, inCart, add, setQty, remove, clear, open, setOpen, lastAdded }
+  }, [lines, add, setQty, remove, clear, open, lastAdded])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

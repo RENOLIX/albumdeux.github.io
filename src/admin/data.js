@@ -65,6 +65,7 @@ export async function saveProduct(id, data, user, taken = []) {
 export async function deleteProduct(p) {
   await deleteDoc(doc(db, 'products', p.id))
   await deletePhoto(p.image)
+  await Promise.all((p.gallery || []).map((g) => deletePhoto(g?.image)))
 }
 
 export const patchProduct = (id, data) => updateDoc(doc(db, 'products', id), { ...data, updatedAt: serverTimestamp() })

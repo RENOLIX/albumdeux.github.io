@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
-import { formatPrice } from '../data/albums.js'
+import { cartons } from '../data/albums.js'
+
+const cartonsOf = (os) => os.reduce((s, o) => s + (o.items || []).reduce((n, i) => n + (i.qty || 0), 0), 0)
 import { millis, useCollection } from './data.js'
 import { Empty, fmtDate, PageHead, StatusPill } from './kit.jsx'
 import { Icon } from './icons.jsx'
@@ -37,8 +39,8 @@ export default function Dashboard() {
 
       <dl className="aledger" aria-busy={loading}>
         <div><dt>Commandes aujourd’hui</dt><dd>{loading ? '–' : today.length}</dd></div>
-        <div><dt>Sur 7 jours</dt><dd>{loading ? '–' : `${week.length} · ${formatPrice(week.reduce((s, o) => s + (o.total || 0), 0))}`}</dd></div>
-        <div><dt>Encaissé (livrées, 30 j)</dt><dd>{loading ? '–' : formatPrice(delivered30.reduce((s, o) => s + (o.total || 0), 0))}</dd></div>
+        <div><dt>Sur 7 jours</dt><dd>{loading ? '–' : `${week.length} · ${cartons(cartonsOf(week))}`}</dd></div>
+        <div><dt>Livrées (30 j)</dt><dd>{loading ? '–' : `${delivered30.length} · ${cartons(cartonsOf(delivered30))}`}</dd></div>
         <div><dt>Albums en ligne</dt><dd>{loading ? '–' : online.length}</dd></div>
       </dl>
 
@@ -60,7 +62,7 @@ export default function Dashboard() {
                       <small>{o.number || o.id} · {o.customer?.wilaya || '—'} · {fmtDate(o.ms)}</small>
                     </span>
                     <span className="arow__side">
-                      <span className="num">{formatPrice(o.total || 0)}</span>
+                      <span className="num">{cartons(cartonsOf([o]))}</span>
                       <StatusPill status={o.status}>{o.status === 'nouvelle' ? 'À appeler' : 'À expédier'}</StatusPill>
                     </span>
                   </Link>

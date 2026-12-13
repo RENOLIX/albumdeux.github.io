@@ -1,5 +1,5 @@
 // Catalogue Sublimax.
-// ⚠️ Les prix (en dinars algériens) sont des EXEMPLES : remplacez-les par vos vrais prix.
+// Aucun prix n’est affiché : les albums se vendent au carton, le prix est donné par téléphone après la commande.
 // Les caractéristiques reprennent ce qui est écrit sur l'emballage de chaque album.
 // Images : photos produit détourées (scripts/detourer.mjs → public/albums/).
 import IMAGES from './albums-images.json'
@@ -184,6 +184,7 @@ for (const a of ALBUMS) {
   a.trend = TRENDS.includes(a.id)
   a.order = rank(a.id)
   a.visible = true
+  a.photos = [a.image]
   a.soldOut = false
 }
 
@@ -193,28 +194,33 @@ export const getAlbum = (id) => ALBUMS.find((a) => a.id === id)
 // Une photo est soit un chemin du site (« albums/album-2.webp »), soit « m:<id> » (photo téléversée).
 const resolve = (p) => (!p ? '' : p.startsWith('m:') || /^(https?:|data:)/.test(p) ? p : base + p)
 
+const photo = (path, pathSm, w, h) => ({
+  path: path || '',
+  pathSm: pathSm || path || '',
+  src: resolve(path),
+  srcSm: resolve(pathSm || path),
+  w: w || 1000,
+  h: h || 1200,
+})
+
 /** Album de la base → album affiché par la boutique. */
 export function fromDoc(id, d) {
+  const image = photo(d.image, d.imageSm, d.w, d.h)
+  const gallery = (Array.isArray(d.gallery) ? d.gallery : []).filter((g) => g?.image).map((g) => photo(g.image, g.imageSm, g.w, g.h))
   return {
     id,
     name: d.name || 'Album',
     tagline: d.tagline || '',
     description: d.description || '',
     specs: Array.isArray(d.specs) ? d.specs.filter(Boolean) : [],
-    price: Math.max(0, Number(d.price) || 0),
+    perCarton: Number.isInteger(Number(d.perCarton)) && Number(d.perCarton) > 0 ? Number(d.perCarton) : null,
     category: d.category || 'Album',
     trend: Boolean(d.trend),
     order: Number.isFinite(d.order) ? d.order : 999,
     visible: d.visible !== false,
     soldOut: Boolean(d.soldOut),
-    image: {
-      path: d.image || '',
-      pathSm: d.imageSm || d.image || '',
-      src: resolve(d.image),
-      srcSm: resolve(d.imageSm || d.image),
-      w: d.w || 1000,
-      h: d.h || 1200,
-    },
+    image,
+    photos: [image, ...gallery], // la principale puis la galerie (page de l'album)
   }
 }
 
@@ -224,7 +230,7 @@ export const toDoc = (a) => ({
   tagline: a.tagline,
   description: a.description,
   specs: a.specs,
-  price: a.price,
+  perCarton: a.perCarton ?? null,
   category: a.category,
   trend: a.trend,
   order: a.order,
@@ -241,6 +247,11 @@ export const GALLERY = ['super-heros', 'classique-dore', 'carrousel', 'fenetre-i
   .map(getAlbum)
   .filter(Boolean)
 
-// Prix en dinars algériens : « 2 900 DA »
+// Montants (admin : frais de livraison, anciennes commandes) : « 2 900 DA »
 const dzd = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 })
 export const formatPrice = (n) => `${dzd.format(n).replace(/\u202f|\u00a0/g, '\u00a0')}\u00a0DA`
+
+// Vente au carton : la quantité commandée est un nombre de cartons (1 minimum).
+export const MAX_CARTONS = 50
+export const cartons = (n) => `${n}\u00a0carton${n > 1 ? 's' : ''}`
+export const cartonInfo = (album) => (album?.perCarton ? `Carton de ${album.perCarton} albums` : 'Vendu au carton')

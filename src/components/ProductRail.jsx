@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { formatPrice } from '../data/albums.js'
+import { cartonInfo } from '../data/albums.js'
 import { useCart } from '../store/cart.jsx'
 import AlbumImage from './AlbumImage.jsx'
 
@@ -60,7 +60,7 @@ function ProductCard({ album }) {
         <AlbumImage album={album} loading="lazy" decoding="async" />
       </Link>
       <div className="product-price-row">
-        <strong>{formatPrice(album.price)}</strong>
+        <span className="product-carton">{cartonInfo(album)}</span>
         <button
           type="button"
           className={`product-fav${fav ? ' is-on' : ''}`}

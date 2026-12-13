@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { formatPrice as formatDA } from '../data/albums.js';
+import { cartons } from '../data/albums.js';
+
+const cartonsOf = (o) => (o.items || []).reduce((s, i) => s + (i.qty || 0), 0);
 import Thumb from './Thumb.jsx';
 import { deleteOrder, millis, setOrderNote, setOrderStatus, STATUSES, statusLabel, useCollection } from './data.js';
 import { Btn, ConfirmBtn, Empty, fmtDate, PageHead, SearchBox, Sheet, StatusPill, useToast } from './kit.jsx';
@@ -57,15 +59,15 @@ export default function Orders() {
         <div className="atable" role="table" aria-label="Commandes">
           <div className="atable__head" role="row">
             <span role="columnheader">Commande</span><span role="columnheader">Client</span><span role="columnheader">Livraison</span>
-            <span role="columnheader">Articles</span><span role="columnheader" className="r">Total</span><span role="columnheader">Statut</span>
+            <span role="columnheader">Albums</span><span role="columnheader" className="r">Cartons</span><span role="columnheader">Statut</span>
           </div>
           {list.map((o) => (
             <button key={o.id} type="button" role="row" className={`atable__row${o.status === 'nouvelle' ? ' is-new' : ''}`} onClick={() => setParams({ o: o.id })}>
               <span role="cell" className="atable__id"><b className="num">{o.number || o.id}</b><small>{fmtDate(o.ms)}</small></span>
               <span role="cell"><b>{o.customer?.name || '—'}</b><small className="num">{o.customer?.phone}</small></span>
               <span role="cell"><b>{o.customer?.wilaya}</b><small>{o.customer?.commune} · {o.delivery?.id === 'bureau' ? 'Bureau' : 'Domicile'}</small></span>
-              <span role="cell" className="num">{(o.items || []).reduce((s, i) => s + (i.qty || 0), 0)} art.</span>
-              <span role="cell" className="r num"><b>{formatDA(o.total || 0)}</b></span>
+              <span role="cell">{(o.items || []).length} modèle{(o.items || []).length > 1 ? 's' : ''}</span>
+              <span role="cell" className="r num"><b>{cartons(cartonsOf(o))}</b></span>
               <span role="cell"><StatusPill status={o.status}>{statusLabel(o.status)}</StatusPill></span>
             </button>
           ))}
@@ -165,29 +167,27 @@ function OrderSheet({ order, loading, onClose }) {
             <div><dt>Commune</dt><dd>{c.commune}</dd></div>
             <div><dt>Mode</dt><dd>{d.id === 'bureau' ? 'Retrait au bureau du livreur' : 'À domicile'}</dd></div>
             {c.address && <div><dt>Adresse</dt><dd>{c.address}</dd></div>}
-            <div><dt>Frais</dt><dd className="num">{order.shipping ? formatDA(order.shipping) : 'Offerts'}</dd></div>
           </dl>
           <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => copy(`${c.name} · ${c.phone}\n${address}`, 'Adresse')}><Icon name="copy" size={16} /> Copier pour le livreur</button>
         </section>
 
         <section className="aorder__block">
-          <h3>Articles</h3>
+          <h3>Albums commandés</h3>
           <ul className="aorder__items">
             {(order.items || []).map((it, i) => (
               <li key={i}>
                 <span className="aorder__thumb"><Thumb path={it.image} /></span>
                 <span className="aorder__item">
                   <b>{it.name}</b>
-                  <small>{it.qty} × <span className="num">{formatDA(it.price || 0)}</span></small>
+                  <small>{it.perCarton ? `Carton de ${it.perCarton} · ${(it.qty || 0) * it.perCarton} albums` : 'Vendu au carton'}</small>
                 </span>
-                <span className="num">{formatDA((it.price || 0) * (it.qty || 0))}</span>
+                <span className="num"><b>{cartons(it.qty || 0)}</b></span>
               </li>
             ))}
           </ul>
           <dl className="aorder__sum">
-            <div><dt>Sous-total</dt><dd className="num">{formatDA(order.subtotal || 0)}</dd></div>
-            <div><dt>Livraison</dt><dd className="num">{order.shipping ? formatDA(order.shipping) : 'Offerte'}</dd></div>
-            <div className="is-total"><dt>À encaisser</dt><dd className="num">{formatDA(order.total || 0)}</dd></div>
+            <div className="is-total"><dt>Total</dt><dd className="num">{cartons(cartonsOf(order))}</dd></div>
+            <div><dt>Prix</dt><dd>À donner au client par téléphone</dd></div>
           </dl>
         </section>
 

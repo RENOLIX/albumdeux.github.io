@@ -1,11 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CATEGORY_LIST, formatPrice } from '../data/albums.js'
+import { CATEGORY_LIST, cartonInfo } from '../data/albums.js'
 import { deletePhoto, deleteProduct, reorderProducts, saveProduct, seedCatalog, uploadPhoto, useCollection } from './data.js'
-import { Btn, ConfirmBtn, Empty, Field, PageHead, SearchBox, Select, Sheet, useToast } from './kit.jsx'
+import { Btn, ConfirmBtn, Empty, Field, IconBtn, PageHead, SearchBox, Select, Sheet, useToast } from './kit.jsx'
 import { Icon } from './icons.jsx'
 import { useSession } from './session.jsx'
 import Thumb from './Thumb.jsx'
+
+const MAX_PHOTOS = 8
+
+/** Photos d'un album : la principale (image) puis la galerie. */
+const photosOf = (p) => [
+  ...(p?.image ? [{ image: p.image, imageSm: p.imageSm || p.image, w: p.w || 0, h: p.h || 0 }] : []),
+  ...(Array.isArray(p?.gallery) ? p.gallery.filter((g) => g?.image) : []),
+]
 
 const byOrder = (a, b) => (a.order ?? 999) - (b.order ?? 999) || String(a.name).localeCompare(String(b.name))
 
@@ -107,7 +115,7 @@ export default function Products() {
                   <small>{p.category || 'Sans catégorie'}</small>
                   <b>{p.name}</b>
                   <span className="apiece__line">
-                    <span className="num">{formatPrice(p.price || 0)}</span>
+                    <span>{cartonInfo(p)}</span>
                     <span className="apiece__stock">Modifier</span>
                   </span>
                 </span>
@@ -133,14 +141,14 @@ export default function Products() {
 }
 
 const blank = (n) => ({
-  name: '', tagline: '', description: '', specs: '', price: '', category: CATEGORY_LIST[0],
-  visible: true, soldOut: false, trend: false, image: '', imageSm: '', w: 0, h: 0, position: n + 1,
+  name: '', tagline: '', description: '', specs: '', perCarton: '', category: CATEGORY_LIST[0],
+  visible: true, soldOut: false, trend: false, photos: [], position: n + 1,
 })
 const toForm = (p, i) => ({
   name: p.name || '', tagline: p.tagline || '', description: p.description || '',
-  specs: (p.specs || []).join('\n'), price: String(p.price ?? ''), category: p.category || CATEGORY_LIST[0],
+  specs: (p.specs || []).join('\n'), perCarton: p.perCarton ? String(p.perCarton) : '', category: p.category || CATEGORY_LIST[0],
   visible: p.visible !== false, soldOut: Boolean(p.soldOut), trend: Boolean(p.trend),
-  image: p.image || '', imageSm: p.imageSm || p.image || '', w: p.w || 0, h: p.h || 0, position: i + 1,
+  photos: photosOf(p), position: i + 1,
 })
 
 function ProductEditor({ productId, product, loading, products, categories, onClose }) {
@@ -172,27 +180,53 @@ function ProductEditor({ productId, product, loading, products, categories, onCl
     if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined }))
   }
 
-  const pick = async (file) => {
-    if (!file) return
+  // Plusieurs photos d'un coup : envoyées une par une, ajoutées à la suite.
+  const pick = async (fileList) => {
+    const files = [...(fileList || [])].slice(0, MAX_PHOTOS - f.photos.length)
+    if (!files.length) return
     setBusy('photo')
-    try {
-      const { id, w, h } = await uploadPhoto(file, me?.uid)
-      uploaded.current.push(id)
-      setF((x) => ({ ...x, image: id, imageSm: id, w, h }))
-      setDirty(true)
-      setErrors((e) => ({ ...e, image: undefined }))
-    } catch (err) {
-      toast(err?.message === 'too-big' ? 'Photo trop lourde, même compressée. Essayez une autre photo.'
-        : err?.message === 'not-image' ? 'Ce fichier n’est pas une photo.' : 'Photo non envoyée. Vérifiez la connexion et réessayez.', 'error')
-    } finally {
-      setBusy('')
-      if (fileRef.current) fileRef.current.value = ''
+    let failed = 0
+    let reason = ''
+    for (const file of files) {
+      try {
+        const { id, w, h } = await uploadPhoto(file, me?.uid)
+        uploaded.current.push(id)
+        setF((x) => ({ ...x, photos: [...x.photos, { image: id, imageSm: id, w, h }].slice(0, MAX_PHOTOS) }))
+        setDirty(true)
+        setErrors((e) => ({ ...e, image: undefined }))
+      } catch (err) {
+        failed += 1
+        reason = err?.message || reason
+      }
     }
+    if (failed) {
+      toast(reason === 'too-big' ? 'Une photo est trop lourde, même compressée. Essayez-en une autre.'
+        : reason === 'not-image' ? 'Un des fichiers n’est pas une photo.'
+          : `${failed} photo${failed > 1 ? 's' : ''} non envoyée${failed > 1 ? 's' : ''}. Vérifiez la connexion et réessayez.`, 'error')
+    }
+    setBusy('')
+    if (fileRef.current) fileRef.current.value = ''
+  }
+
+  const movePhoto = (i, dir) => {
+    setF((x) => {
+      const list = [...x.photos]
+      const j = i + dir
+      if (j < 0 || j >= list.length) return x
+      ;[list[i], list[j]] = [list[j], list[i]]
+      return { ...x, photos: list }
+    })
+    setDirty(true)
+  }
+  const dropPhoto = (i) => {
+    setF((x) => ({ ...x, photos: x.photos.filter((_, k) => k !== i) }))
+    setDirty(true)
   }
 
   const close = () => {
     // Photos envoyées mais pas gardées : on les efface pour ne pas encombrer la base.
-    uploaded.current.filter((id) => id !== product?.image).forEach((id) => deletePhoto(id))
+    const kept = new Set(photosOf(product).map((ph) => ph.image))
+    uploaded.current.filter((id) => !kept.has(id)).forEach((id) => deletePhoto(id))
     onClose()
   }
 
@@ -200,26 +234,28 @@ function ProductEditor({ productId, product, loading, products, categories, onCl
     e?.preventDefault()
     const er = {}
     if (f.name.trim().length < 2) er.name = 'Indiquez le nom de l’album.'
-    const price = Math.round(Number(String(f.price).replace(/\s/g, '')))
-    if (!Number.isFinite(price) || price <= 0) er.price = 'Indiquez un prix en dinars (ex. 2500).'
-    if (!f.image) er.image = 'Ajoutez une photo de l’album.'
+    const perCarton = Math.round(Number(f.perCarton))
+    if (!Number.isFinite(perCarton) || perCarton <= 0) er.perCarton = 'Indiquez combien d’albums il y a dans un carton (ex. 24).'
+    if (!f.photos.length) er.image = 'Ajoutez au moins une photo de l’album.'
     setErrors(er)
     if (Object.keys(er).length) return
     setBusy('save')
+    const main = f.photos[0]
     const data = {
       name: f.name.trim(),
       tagline: f.tagline.trim(),
       description: f.description.trim(),
       specs: f.specs.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 12),
-      price,
+      perCarton,
       category: f.category,
       visible: f.visible,
       soldOut: f.soldOut,
       trend: f.trend,
-      image: f.image,
-      imageSm: f.imageSm || f.image,
-      w: f.w || 1000,
-      h: f.h || 1200,
+      image: main.image,
+      imageSm: main.imageSm || main.image,
+      w: main.w || 1000,
+      h: main.h || 1200,
+      gallery: f.photos.slice(1).map((ph) => ({ image: ph.image, imageSm: ph.imageSm || ph.image, w: ph.w || 1000, h: ph.h || 1200 })),
       order: product?.order ?? products.length,
     }
     try {
@@ -231,8 +267,10 @@ function ProductEditor({ productId, product, loading, products, categories, onCl
       if (next.some((p, i) => (p.id === id ? data.order : products.find((x) => x.id === p.id)?.order) !== i)) {
         await reorderProducts(next).catch(() => {})
       }
-      if (product?.image && product.image !== f.image) await deletePhoto(product.image)
-      uploaded.current.filter((x) => x !== f.image).forEach((x) => deletePhoto(x))
+      // Photos retirées de l'album, ou envoyées puis enlevées : effacées de la base.
+      const now = new Set(f.photos.map((ph) => ph.image))
+      const gone = [...photosOf(product).map((ph) => ph.image), ...uploaded.current].filter((x) => !now.has(x))
+      await Promise.all([...new Set(gone)].map((x) => deletePhoto(x)))
       uploaded.current = []
       toast(productId ? 'Album enregistré : le site est à jour.' : 'Album ajouté au site.')
       onClose()
@@ -270,21 +308,39 @@ function ProductEditor({ productId, product, loading, products, categories, onCl
       )}>
       <form className="aform" onSubmit={save} noValidate>
         <section className="aform__block">
-          <span className="afield__label">Photo</span>
-          <div className="aprod-photo">
-            <figure className={`aphoto${f.image ? '' : ' aphoto--up'}`}>
-              {busy === 'photo' ? <span className="aphoto__spin abtn__spin" aria-label="Envoi de la photo…" />
-                : f.image ? <Thumb path={f.imageSm || f.image} alt="Photo de l’album" /> : <Icon name="image" size={28} stroke={1.3} />}
-            </figure>
-            <div className="aprod-photo__side">
-              <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
-              <Btn variant="line" icon="imagePlus" busy={busy === 'photo'} onClick={() => fileRef.current?.click()}>
-                {f.image ? 'Changer la photo' : 'Ajouter une photo'}
-              </Btn>
-              <p className="afield__hint">Album seul, sur fond blanc de préférence. La photo est compressée automatiquement.</p>
-              {errors.image && <p className="afield__error" role="alert">{errors.image}</p>}
-            </div>
+          <div className="aphotos-head">
+            <span className="afield__label">Photos <span>· {f.photos.length}/{MAX_PHOTOS}</span></span>
+            <p className="afield__hint">La première est la photo principale (rayons, panier). Les autres s’affichent dans la galerie de la page de l’album.</p>
           </div>
+          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => pick(e.target.files)} />
+          <ul className="aphotos">
+            {f.photos.map((ph, i) => (
+              <li key={ph.image}>
+                <figure className="aphoto">
+                  <Thumb path={ph.imageSm || ph.image} alt={i === 0 ? 'Photo principale' : `Photo ${i + 1}`} />
+                  {i === 0 && <span className="aphoto__main">Principale</span>}
+                  <span className="aphoto__tools">
+                    <IconBtn icon="chevronLeft" label="Avancer la photo" disabled={i === 0} onClick={() => movePhoto(i, -1)} />
+                    <IconBtn icon="trash" label="Retirer la photo" onClick={() => dropPhoto(i)} />
+                    <IconBtn icon="chevronRight" label="Reculer la photo" disabled={i === f.photos.length - 1} onClick={() => movePhoto(i, 1)} />
+                  </span>
+                </figure>
+              </li>
+            ))}
+            {busy === 'photo' && (
+              <li><figure className="aphoto aphoto--up"><span className="aphoto__spin abtn__spin" aria-label="Envoi des photos…" /></figure></li>
+            )}
+            {f.photos.length < MAX_PHOTOS && busy !== 'photo' && (
+              <li>
+                <button type="button" className={`aphoto aphoto--add${errors.image ? ' is-error' : ''}`} onClick={() => fileRef.current?.click()}>
+                  <Icon name="imagePlus" size={22} stroke={1.5} />
+                  <span>{f.photos.length ? 'Ajouter des photos' : 'Ajouter les photos'}</span>
+                  <small>Plusieurs à la fois possible</small>
+                </button>
+              </li>
+            )}
+          </ul>
+          {errors.image && <p className="afield__error" role="alert">{errors.image}</p>}
         </section>
 
         <section className="aform__block">
@@ -292,11 +348,11 @@ function ProductEditor({ productId, product, loading, products, categories, onCl
             {(id) => <input id={id} className="ainput" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="Ex. Album Ourson" maxLength={80} />}
           </Field>
           <div className="agrid2">
-            <Field label="Prix" error={errors.price}>
+            <Field label="Albums par carton" error={errors.perCarton} hint="Le client commande au carton (1 minimum).">
               {(id) => (
-                <label className="ainput-unit">
-                  <input id={id} className="ainput num" inputMode="numeric" value={f.price} onChange={(e) => set('price', e.target.value.replace(/[^\d]/g, ''))} placeholder="2500" />
-                  <span>DA</span>
+                <label className="ainput-unit ainput-unit--word">
+                  <input id={id} className="ainput num" inputMode="numeric" value={f.perCarton} onChange={(e) => set('perCarton', e.target.value.replace(/[^\d]/g, '').slice(0, 4))} placeholder="24" />
+                  <span>albums</span>
                 </label>
               )}
             </Field>
