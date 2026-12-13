@@ -1,11 +1,15 @@
 import { useEffect } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import Hero from '../hero/Hero.jsx'
-import { ALBUMS, getAlbum } from '../data/albums.js'
+import { getAlbum } from '../data/albums.js'
 import ProductRail from '../components/ProductRail.jsx'
 import { scrollToSection } from '../lib/scroll.js'
 
-const CLOSING = ['carrousel', 'arabesque', 'ourson'].map((id) => ALBUMS.find((a) => a.id === id)).filter(Boolean)
+const OCCASIONS = [
+  { title: 'Pour les enfants', text: 'Couvertures illustrées et colorées pour ranger les photos d\'enfance.', album: getAlbum('super-heros'), tone: '#dcebf7', target: 'enfants' },
+  { title: 'Pour la naissance', text: 'Des albums tout doux pour suivre bébé, mois après mois.', album: getAlbum('ourson'), tone: '#f9e0e7', target: 'enfants' },
+  { title: 'Pour le mariage', text: 'Fenêtre photo, ivoire et dorures pour le plus beau jour.', album: getAlbum('fenetre-ivoire'), tone: '#f3ecdf', target: 'mariage' },
+]
 
 const byId = (ids) => ids.map(getAlbum).filter(Boolean)
 const TRENDS = byId(['classique-dore', 'carrousel', 'super-heros', 'fenetre-ivoire', 'ourson', 'arabesque', 'croco-rose', 'princesse', 'premier-garcon', 'mariee-tresse'])
@@ -52,31 +56,23 @@ export default function Home() {
           </ol>
         </section>
 
-        <section className="closing" aria-labelledby="closing-title">
-          <div className="closing-card">
-            <div className="closing-blobs" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-              <span />
-            </div>
-            <div className="closing-copy">
-              <h2 id="closing-title" className="display">Vos souvenirs méritent mieux qu'un téléphone.</h2>
-              <p>Choisissez votre album, commandez en quelques minutes et recevez-le chez vous.</p>
-              <div className="closing-actions">
-                <button className="btn btn-primary" onClick={() => scrollToSection('albums')}>
-                  Voir les albums
+        <section className="occasions" aria-labelledby="occasions-title">
+          <h2 id="occasions-title" className="rail-title">
+            Un album pour chaque occasion
+          </h2>
+          <div className="occasions-grid">
+            {OCCASIONS.map((o) => (
+              <article key={o.title} className="occasion" style={{ '--tone': o.tone }}>
+                <div className="occasion-visual" aria-hidden="true">
+                  <img src={o.album.image.srcSm} width={o.album.image.w} height={o.album.image.h} alt="" loading="lazy" decoding="async" draggable="false" />
+                </div>
+                <h3>{o.title}</h3>
+                <p>{o.text}</p>
+                <button type="button" className="occasion-btn" onClick={() => scrollToSection(o.target)}>
+                  Découvrir
                 </button>
-                <Link to="/contact" className="closing-link">
-                  Nous contacter
-                </Link>
-              </div>
-            </div>
-            <div className="closing-stack" aria-hidden="true">
-              {CLOSING.map((a) => (
-                <img key={a.id} src={a.image.srcSm} width={a.image.w} height={a.image.h} alt="" loading="lazy" decoding="async" draggable="false" />
-              ))}
-            </div>
+              </article>
+            ))}
           </div>
         </section>
       </main>

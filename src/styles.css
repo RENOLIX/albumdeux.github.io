@@ -1159,6 +1159,97 @@ p {
   color: var(--ink-2);
 }
 
+/* ---------------- Occasions (fin de l'accueil) ---------------- */
+
+.occasions {
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: clamp(3.5rem, 6vw, 5rem) var(--pad) clamp(4rem, 7vw, 6rem);
+}
+.occasions-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 30px;
+}
+.occasion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.occasion-visual {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 1.2rem;
+  background: var(--tone);
+  overflow: hidden;
+}
+.occasion-visual img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: 76%;
+  width: auto;
+  max-width: 80%;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 18px rgba(40, 30, 30, 0.22));
+  transform: rotate(-4deg);
+  transition: transform 0.6s var(--ease-out);
+}
+.occasion:hover .occasion-visual img {
+  transform: rotate(0deg) scale(1.04);
+}
+.occasion h3 {
+  margin: 0 0 0.45rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.occasion p {
+  margin: 0 0 1.2rem;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.occasion-btn {
+  margin-top: auto;
+  min-height: 2.6rem;
+  padding: 0 1.6rem;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.occasion-btn:hover {
+  background: #fff;
+  color: var(--ink);
+}
+@media (max-width: 900px) {
+  .occasions-grid {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 82%;
+    gap: 20px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    margin-right: calc(var(--pad) * -1);
+    padding-right: var(--pad);
+  }
+  .occasions-grid::-webkit-scrollbar {
+    display: none;
+  }
+  .occasion {
+    scroll-snap-align: start;
+  }
+}
+
 /* ---------------- Fin de page ---------------- */
 
 .closing {
