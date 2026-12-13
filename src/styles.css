@@ -542,21 +542,6 @@ p {
 .shop-hero-link:hover {
   text-decoration-color: var(--ink);
 }
-.shop-hero-facts {
-  list-style: none;
-  margin: 1rem 0 0;
-  padding: 1.1rem 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem 2rem;
-  border-top: 1px solid rgba(20, 20, 20, 0.14);
-  font-size: 0.9rem;
-  color: var(--ink-2);
-}
-.shop-hero-facts strong {
-  color: var(--ink);
-  font-weight: 700;
-}
 
 /* le présentoir */
 .showcase {
@@ -612,34 +597,6 @@ p {
     translate: 0 0;
   }
 }
-.showcase-tag {
-  position: absolute;
-  z-index: 4;
-  right: 2%;
-  bottom: 14%;
-  display: grid;
-  gap: 0.15rem;
-  padding: 0.85rem 1.15rem;
-  border-radius: 18px;
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-edge);
-  box-shadow: var(--glass-shadow);
-  animation: showcase-in 0.9s 0.45s var(--ease-out) both;
-  transition: transform 0.25s var(--ease-out);
-}
-.showcase-tag:hover {
-  transform: translateY(-2px);
-}
-.showcase-tag-name {
-  font-size: 0.85rem;
-  font-weight: 640;
-}
-.showcase-tag-price {
-  font-size: 0.82rem;
-  color: var(--ink-2);
-}
 
 @media (max-width: 900px) {
   .shop-hero {
@@ -654,10 +611,6 @@ p {
   }
   .showcase-stage {
     height: clamp(260px, 72vw, 380px);
-  }
-  .showcase-tag {
-    right: 0;
-    bottom: 6%;
   }
   .shop-hero-title {
     font-size: clamp(2.2rem, 10vw, 3.2rem);

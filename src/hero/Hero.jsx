@@ -1,27 +1,17 @@
 import { Link } from 'react-router-dom'
-import { ALBUMS, getAlbum, formatPrice } from '../data/albums.js'
+import { getAlbum } from '../data/albums.js'
+import IMAGES from '../data/albums-images.json'
 import { scrollToSection } from '../lib/scroll.js'
 
 // Vitrine du hero : trois albums debout, comme sur un présentoir.
 const SIDE_L = getAlbum('carrousel')
-const CENTER = getAlbum('classique-dore')
+// Au centre : l'album de mariage (photo du mur du fond du site 1, pas vendu au catalogue).
+const WEDDING = IMAGES['11']
 const SIDE_R = getAlbum('ourson')
-const FROM = Math.min(...ALBUMS.map((a) => a.price))
 
-function Shot({ album, className, full }) {
+function Shot({ album, className }) {
   const im = album.image
-  return (
-    <img
-      className={`showcase-album ${className}`}
-      src={full ? im.src : im.srcSm}
-      width={im.w}
-      height={im.h}
-      alt=""
-      decoding="async"
-      fetchPriority={full ? 'high' : undefined}
-      draggable="false"
-    />
-  )
+  return <img className={`showcase-album ${className}`} src={im.srcSm} width={im.w} height={im.h} alt="" decoding="async" draggable="false" />
 }
 
 export default function Hero() {
@@ -51,30 +41,24 @@ export default function Hero() {
               Une question ? Écrivez-nous
             </Link>
           </div>
-          <ul className="shop-hero-facts">
-            <li>
-              <strong>{ALBUMS.length}</strong> modèles
-            </li>
-            <li>
-              <strong>58</strong> wilayas livrées
-            </li>
-            <li>
-              Dès <strong>{formatPrice(FROM)}</strong>
-            </li>
-          </ul>
         </div>
 
         <div className="showcase">
           <div className="showcase-stage" aria-hidden="true">
             <Shot album={SIDE_L} className="is-left" />
             <Shot album={SIDE_R} className="is-right" />
-            <Shot album={CENTER} className="is-center" full />
+            <img
+              className="showcase-album is-center"
+              src={import.meta.env.BASE_URL + WEDDING.src}
+              width={WEDDING.w}
+              height={WEDDING.h}
+              alt=""
+              decoding="async"
+              fetchPriority="high"
+              draggable="false"
+            />
             <span className="showcase-floor" />
           </div>
-          <Link to={`/album/${CENTER.id}`} className="showcase-tag">
-            <span className="showcase-tag-name">{CENTER.name}</span>
-            <span className="showcase-tag-price">{formatPrice(CENTER.price)}</span>
-          </Link>
         </div>
       </div>
     </section>
