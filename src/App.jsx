@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { useEffect } from 'react'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import Nav from './components/Nav.jsx'
 import Footer from './components/Footer.jsx'
@@ -9,8 +9,7 @@ import Checkout from './pages/Checkout.jsx'
 import Contact from './pages/Contact.jsx'
 import Terms from './pages/Terms.jsx'
 
-// Panel admin : chargé à part, seulement quand on ouvre #/admin.
-const AdminApp = lazy(() => import('./admin/AdminApp.jsx'))
+// L'admin est sur l'autre site (album.github.io/admin) : il gère aussi le catalogue affiché ici.
 
 function ScrollReset() {
   const { pathname, state } = useLocation()
@@ -21,14 +20,6 @@ function ScrollReset() {
 }
 
 export default function App() {
-  const { pathname } = useLocation()
-  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
-    return (
-      <Suspense fallback={null}>
-        <AdminApp />
-      </Suspense>
-    )
-  }
   return (
     <>
       <ScrollReset />
